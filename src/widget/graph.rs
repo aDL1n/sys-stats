@@ -33,7 +33,7 @@ impl GraphWidget {
 impl Widget for GraphWidget {
     fn update(&mut self, monitor_store: &MonitorStore) {
         if let Some(metric) = monitor_store.get_metric(self.metric) {
-            self.values.push(metric.raw_value());
+            self.values.push(metric.value());
         }
     }
 

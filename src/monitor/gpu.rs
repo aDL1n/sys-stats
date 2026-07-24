@@ -40,12 +40,12 @@ impl Monitor for GpuMonitor {
     fn update(&mut self) {
         if let Some(gpu_info) = self.smi.get_gpu_info().first() {
             self.metrics
-                .set_raw_value(MetricKind::Gpu(GpuMetric::Usage), gpu_info.utilization as f32);
-            self.metrics.set_raw_value(
+                .set_value(MetricKind::Gpu(GpuMetric::Usage), gpu_info.utilization as f32);
+            self.metrics.set_value(
                 MetricKind::Gpu(GpuMetric::Temperature),
                 gpu_info.temperature as f32,
             );
-            self.metrics.set_raw_value(
+            self.metrics.set_value(
                 MetricKind::Gpu(GpuMetric::Frequency),
                 gpu_info.frequency as f32,
             );

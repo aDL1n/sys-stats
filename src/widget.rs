@@ -31,9 +31,9 @@ impl WidgetStore {
     pub fn new() -> Self {
         Self { widgets: vec![] }
     }
-
-    pub fn add_widget<W: Widget + 'static>(&mut self, widget: W) {
-        self.widgets.push(Box::new(widget));
+    
+    pub fn add_widgets(&mut self, widgets: Vec<Box<dyn Widget>>) {
+        self.widgets = widgets;
     }
 
     pub fn widgets_mut(&mut self) -> &mut [Box<dyn Widget>] {

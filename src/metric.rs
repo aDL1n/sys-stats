@@ -1,26 +1,29 @@
 use std::collections::HashMap;
+use std::fmt;
+use std::str::FromStr;
+use serde::{Deserialize, Serialize, Serializer};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize, Serialize)]
 pub enum CpuMetric {
     Usage,
     Frequency,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize, Serialize)]
 pub enum GpuMetric {
     Usage,
     Temperature,
     Frequency,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize, Serialize)]
 pub enum MemoryMetric {
     Used,
     Free,
     Usage,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize, Serialize)]
 pub enum MetricKind {
     Cpu(CpuMetric),
     Gpu(GpuMetric),
@@ -28,29 +31,62 @@ pub enum MetricKind {
     Vram(MemoryMetric),
 }
 
+#[derive(Debug, Clone)]
+pub struct MetricParseError;
+
+impl fmt::Display for MetricParseError {
+    fn fmt(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+        write!(formatter, "invalid metric name")
+    }
+}
+
+impl FromStr for MetricKind {
+    type Err = MetricParseError;
+
+    fn from_str(string: &str) -> Result<Self, Self::Err> {
+        match string {
+            "cpu.usage" => Ok(MetricKind::Cpu(CpuMetric::Usage)),
+            "cpu.frequency" => Ok(MetricKind::Cpu(CpuMetric::Frequency)),
+
+            "gpu.usage" => Ok(MetricKind::Gpu(GpuMetric::Usage)),
+            "gpu.temperature" => Ok(MetricKind::Gpu(GpuMetric::Temperature)),
+            "gpu.frequency" => Ok(MetricKind::Gpu(GpuMetric::Frequency)),
+
+            "ram.used" => Ok(MetricKind::Ram(MemoryMetric::Used)),
+            "ram.free" => Ok(MetricKind::Ram(MemoryMetric::Free)),
+            "ram.usage" => Ok(MetricKind::Ram(MemoryMetric::Usage)),
+
+            "vram.used" => Ok(MetricKind::Vram(MemoryMetric::Used)),
+            "vram.free" => Ok(MetricKind::Vram(MemoryMetric::Free)),
+            "vram.usage" => Ok(MetricKind::Vram(MemoryMetric::Usage)),
+            _ => Err(MetricParseError),
+        }
+    }
+}
+
 pub struct Metric {
-    raw_value: f32,
+    value: f32,
     formatter: Box<dyn Fn(f32) -> String>,
 }
 
 impl Metric {
     pub fn new(formatter: impl Fn(f32) -> String + 'static) -> Self {
         Self {
-            raw_value: 0.0,
+            value: 0.0,
             formatter: Box::new(formatter),
         }
     }
 
-    pub fn raw_value(&self) -> f32 {
-        self.raw_value
+    pub fn value(&self) -> f32 {
+        self.value
     }
 
     pub fn formatted_value(&self) -> String {
-        (self.formatter)(self.raw_value)
+        (self.formatter)(self.value)
     }
 
-    pub fn set_raw_value(&mut self, value: f32) {
-        self.raw_value = value;
+    pub fn set_value(&mut self, value: f32) {
+        self.value = value;
     }
 }
 
@@ -72,11 +108,11 @@ impl MetricSet {
         self.metrics.get(&monitor_kind)
     }
 
-    pub fn set_raw_value(&mut self, metric: MetricKind, value: f32) {
+    pub fn set_value(&mut self, metric: MetricKind, value: f32) {
         let metric = self
             .metrics
             .get_mut(&metric)
             .unwrap_or_else(|| panic!("metric {metric:?} is not registered"));
-        metric.set_raw_value(value);
+        metric.set_value(value);
     }
 }

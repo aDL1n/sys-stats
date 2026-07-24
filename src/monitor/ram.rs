@@ -44,11 +44,11 @@ impl Monitor for RamMonitor {
         let free = self.system.free_memory();
 
         self.metrics
-            .set_raw_value(MetricKind::Ram(MemoryMetric::Used), bytes_to_gigabytes(used));
+            .set_value(MetricKind::Ram(MemoryMetric::Used), bytes_to_gigabytes(used));
         self.metrics
-            .set_raw_value(MetricKind::Ram(MemoryMetric::Free), bytes_to_gigabytes(free));
+            .set_value(MetricKind::Ram(MemoryMetric::Free), bytes_to_gigabytes(free));
         self.metrics
-            .set_raw_value(MetricKind::Ram(MemoryMetric::Usage), percentage(used, total));
+            .set_value(MetricKind::Ram(MemoryMetric::Usage), percentage(used, total));
     }
 
     fn metrics(&self) -> &MetricSet {

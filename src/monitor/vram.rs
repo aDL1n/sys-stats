@@ -44,11 +44,11 @@ impl Monitor for VramMonitor {
             let usage = percentage(gpu_info.used_memory, gpu_info.total_memory);
 
             self.metrics
-                .set_raw_value(MetricKind::Vram(MemoryMetric::Used), used);
+                .set_value(MetricKind::Vram(MemoryMetric::Used), used);
             self.metrics
-                .set_raw_value(MetricKind::Vram(MemoryMetric::Free), free);
+                .set_value(MetricKind::Vram(MemoryMetric::Free), free);
             self.metrics
-                .set_raw_value(MetricKind::Vram(MemoryMetric::Usage), usage);
+                .set_value(MetricKind::Vram(MemoryMetric::Usage), usage);
         }
     }
 

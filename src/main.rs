@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+pub mod config;
 pub mod metric;
 pub mod monitor;
 pub mod render;
@@ -8,15 +9,19 @@ mod util;
 pub mod widget;
 pub mod window;
 
-use crate::metric::{CpuMetric, GpuMetric, MemoryMetric, MetricKind};
+use crate::config::Config;
 use crate::monitor::MonitorStore;
 use crate::monitor::cpu::CpuMonitor;
 use crate::monitor::gpu::GpuMonitor;
 use crate::monitor::ram::RamMonitor;
+use crate::monitor::vram::VramMonitor;
 use crate::render::WindowRenderer;
-use crate::widget::{GraphWidget, TextWidget, WidgetStore};
+use crate::widget::WidgetStore;
 use crate::window::TaskbarWindow;
 use std::cell::RefCell;
+use std::{env, fs, io};
+use std::io::ErrorKind;
+use std::path::PathBuf;
 use std::sync::OnceLock;
 use windows::Win32;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
@@ -30,7 +35,6 @@ use windows::Win32::UI::WindowsAndMessaging::{
     PostQuitMessage, SetTimer, TranslateMessage, WM_DESTROY, WM_MOUSEACTIVATE, WM_PAINT, WM_TIMER,
 };
 use windows::core::{PCWSTR, w};
-use crate::monitor::vram::VramMonitor;
 
 const WINDOW_CLASS_NAME: PCWSTR = w!("sys-stats");
 
@@ -44,6 +48,19 @@ thread_local! {
 fn main() {
     unsafe {
         CoInitializeEx(None, COINIT_MULTITHREADED).unwrap();
+        
+        let app_dir = get_or_create_app_dir()
+            .expect("Failed to get app dir");
+
+        let config: Config =
+            Config::load(
+                config::get_or_create(&app_dir)
+                    .expect("Cannot get config file path")
+                    .as_path())
+                .expect("failed to load config file");
+
+        let update_interval = config.update_interval_ms;
+        let widgets = config.into_widgets();
 
         let taskbar_hwnd = taskbar::TASKBAR.with_borrow(|taskbar| taskbar.hwnd());
 
@@ -55,27 +72,13 @@ fn main() {
         });
 
         WIDGET_STORE.with_borrow_mut(|store| {
-            store.add_widget(TextWidget::new(
-                "CPU",
-                MetricKind::Cpu(CpuMetric::Frequency),
-            ));
-            store.add_widget(GraphWidget::new(MetricKind::Cpu(CpuMetric::Usage), 50));
-            store.add_widget(TextWidget::new("RAM", MetricKind::Ram(MemoryMetric::Usage)));
-            store.add_widget(TextWidget::new(
-                "GPU",
-                MetricKind::Gpu(GpuMetric::Temperature),
-            ));
-            store.add_widget(GraphWidget::new(MetricKind::Gpu(GpuMetric::Usage), 50));
-            store.add_widget(TextWidget::new(
-                "VRAM",
-                MetricKind::Vram(MemoryMetric::Used),
-            ));
+            store.add_widgets(widgets);
         });
 
         TASKBAR_WINDOW.with(|lock| {
             let window = TaskbarWindow::create(taskbar_hwnd, WINDOW_CLASS_NAME)
                 .expect("Can't create window");
-            SetTimer(Some(window.hwnd), 1, 500, None);
+            SetTimer(Some(window.hwnd), 1, update_interval, None);
 
             lock.set(window).expect("can't set window instance");
         });
@@ -190,4 +193,18 @@ unsafe extern "system" fn win_event_proc(
     if hwnd == tray_hwnd || hwnd == taskbar_hwnd {
         update_window_position();
     }
+}
+
+fn get_or_create_app_dir() -> Result<PathBuf, io::Error> {
+    let appdata = env::var_os("APPDATA").ok_or_else(|| {
+        io::Error::new(
+            ErrorKind::NotFound,
+            "APPDATA environment variable is not set",
+        )
+    })?;
+
+    let config_dir = PathBuf::from(appdata).join("sys-stats");
+    fs::create_dir_all(&config_dir).expect("Can't create app dir");
+    
+    Ok(config_dir)
 }
