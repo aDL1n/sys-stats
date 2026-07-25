@@ -76,3 +76,7 @@ vram.usage
 - [ ] Add icon support to text and vertical graph widgets
 - [ ] Add text color customization
 - [ ] Add graph variations and color customization
+
+
+## Contribution
+I would appreciate any support for this project
