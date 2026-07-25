@@ -27,16 +27,18 @@ static CLEAR_COLOR: D2D1_COLOR_F = D2D1_COLOR_F {
 };
 
 pub struct Text {
-    value: String,
+    utf16: Vec<u16>,
 }
 
 impl Text {
     pub fn from(value: String) -> Text {
-        Text { value }
+        let utf16 = value.encode_utf16().collect();
+
+        Text { utf16 }
     }
 
-    pub fn value(&self) -> &str {
-        &self.value
+    pub fn utf16(&self) -> &Vec<u16> {
+        &self.utf16
     }
 }
 
@@ -88,7 +90,7 @@ impl TextRenderer {
     }
 
     pub fn get_width(&self, text: &Text) -> u16 {
-        let text_utf16: Vec<u16> = text.value.encode_utf16().collect();
+        let text_utf16: &Vec<u16> = text.utf16();
         if text_utf16.is_empty() {
             return 0;
         }
@@ -113,7 +115,7 @@ impl TextRenderer {
         rect: &D2D_RECT_F,
         brush: &ID2D1Brush,
     ) {
-        let text_utf16: Vec<u16> = text.value.encode_utf16().collect();
+        let text_utf16: &Vec<u16> = text.utf16();
 
         unsafe {
             render_target.DrawText(

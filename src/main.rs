@@ -12,9 +12,8 @@ pub mod window;
 use crate::config::Config;
 use crate::monitor::MonitorStore;
 use crate::monitor::cpu::CpuMonitor;
-use crate::monitor::gpu::GpuMonitor;
 use crate::monitor::ram::RamMonitor;
-use crate::monitor::vram::VramMonitor;
+use crate::monitor::gfxinfo::GfxMonitor;
 use crate::render::WindowRenderer;
 use crate::widget::WidgetStore;
 use crate::window::TaskbarWindow;
@@ -33,6 +32,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     PostQuitMessage, SetTimer, TranslateMessage, WM_DESTROY, WM_MOUSEACTIVATE, WM_PAINT, WM_TIMER,
 };
 use windows::core::{PCWSTR, w};
+use windows::Win32::Graphics::Gdi::{BeginPaint, EndPaint, PAINTSTRUCT};
 
 const WINDOW_CLASS_NAME: PCWSTR = w!("sys-stats");
 
@@ -64,8 +64,7 @@ fn main() {
         MONITOR_STORE.with_borrow_mut(|store| {
             store.add_monitor(CpuMonitor::new());
             store.add_monitor(RamMonitor::new());
-            store.add_monitor(GpuMonitor::new());
-            store.add_monitor(VramMonitor::new());
+            store.add_monitor(GfxMonitor::new());
         });
 
         WIDGET_STORE.with_borrow_mut(|store| {
@@ -89,8 +88,6 @@ fn main() {
             0,
             0,
         );
-
-        update_window_position();
 
         let mut msg = MSG::default();
         while GetMessageW(&mut msg, None, 0, 0).into() {
@@ -128,11 +125,14 @@ unsafe extern "system" fn wnd_proc(
                 LRESULT(0)
             }
             WM_PAINT => {
-                WINDOW_RENDERER.with_borrow_mut(|renderer| renderer.render(hwnd));
+                let mut paint = PAINTSTRUCT::default();
+                BeginPaint(hwnd, &mut paint);
 
-                Gdi::ValidateRect(Some(hwnd), None);
-                update_window_position();
+                WINDOW_RENDERER.with_borrow_mut(|renderer| {
+                    renderer.render(hwnd);
+                });
 
+                EndPaint(hwnd, &paint);
                 LRESULT(0)
             }
             WM_DESTROY => {

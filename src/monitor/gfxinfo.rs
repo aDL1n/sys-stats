@@ -1,15 +1,24 @@
-use crate::metric::{MemoryMetric, Metric, MetricKind, MetricSet};
+use crate::metric::{GpuMetric, MemoryMetric, Metric, MetricKind, MetricSet};
 use crate::monitor::Monitor;
 use gfxinfo::Gpu;
 
-pub struct VramMonitor {
+pub struct GfxMonitor {
     gpu: Box<dyn Gpu>,
     metrics: MetricSet,
 }
 
-impl VramMonitor {
+impl GfxMonitor {
     pub fn new() -> Self {
         let mut metrics = MetricSet::default();
+
+        metrics.register(
+            MetricKind::Gpu(GpuMetric::Usage),
+            Metric::new(|value| format!("{value:.0}%")),
+        );
+        metrics.register(
+            MetricKind::Gpu(GpuMetric::Temperature),
+            Metric::new(|value| format!("{value:.0}°")),
+        );
 
         for metric in [MemoryMetric::Used, MemoryMetric::Free] {
             metrics.register(
@@ -28,19 +37,29 @@ impl VramMonitor {
     }
 }
 
-impl Default for VramMonitor {
+impl Default for GfxMonitor {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Monitor for VramMonitor {
+impl Monitor for GfxMonitor {
     fn update(&mut self) {
         let gpu_info = self.gpu.info();
+
+        self.metrics.set_value(
+            MetricKind::Gpu(GpuMetric::Usage),
+            gpu_info.load_pct() as f32,
+        );
+        self.metrics.set_value(
+            MetricKind::Gpu(GpuMetric::Temperature),
+            gpu_info.temperature() as f32,
+        );
+        
         let used = bytes_to_gigabytes(gpu_info.used_vram());
         let total = bytes_to_gigabytes(gpu_info.total_vram());
         let free = (total - used).max(0.0);
-        let usage = percentage(gpu_info.used_vram(), gpu_info.total_vram());
+        let usage = percentage(used, total);
 
         self.metrics
             .set_value(MetricKind::Vram(MemoryMetric::Used), used);
@@ -60,10 +79,10 @@ fn bytes_to_gigabytes(value: u64) -> f32 {
     value as f32 / GIGABYTE
 }
 
-fn percentage(value: u64, total: u64) -> f32 {
-    if total == 0 {
+fn percentage(value: f32, total: f32) -> f32 {
+    if total == 0.0 {
         0.0
     } else {
-        value as f32 / total as f32 * 100.0
+        value / total * 100.0
     }
 }

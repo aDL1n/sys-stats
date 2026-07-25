@@ -10,7 +10,7 @@ pub struct RamMonitor {
 impl RamMonitor {
     pub fn new() -> Self {
         let system = System::new_with_specifics(
-            RefreshKind::nothing().with_memory(MemoryRefreshKind::everything()),
+            RefreshKind::nothing().with_memory(MemoryRefreshKind::nothing().with_ram()),
         );
 
         let mut metrics = MetricSet::new();
@@ -37,7 +37,8 @@ impl Default for RamMonitor {
 
 impl Monitor for RamMonitor {
     fn update(&mut self) {
-        self.system.refresh_memory();
+        self.system
+            .refresh_memory_specifics(MemoryRefreshKind::nothing().with_ram());
 
         let total = self.system.total_memory();
         let used = self.system.used_memory();
