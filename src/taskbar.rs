@@ -1,7 +1,11 @@
 use std::cell::RefCell;
+use std::str::FromStr;
+use tray_icon::{TrayIcon, TrayIconBuilder};
+use tray_icon::menu::{Menu, MenuId, MenuItemBuilder};
 use windows::Win32::Foundation::{HWND, RECT};
 use windows::Win32::UI::WindowsAndMessaging::{FindWindowExW, FindWindowW, GetWindowRect};
 use windows::core::w;
+use crate::util;
 
 thread_local! {
     pub static TASKBAR: RefCell<Taskbar> = RefCell::new(Taskbar::new())
@@ -40,13 +44,43 @@ impl Taskbar {
 
 pub struct Tray {
     hwnd: HWND,
+    icon: TrayIcon
 }
 
 impl Tray {
     fn new(taskbar_hwnd: HWND) -> Self {
         let hwnd = find_tray_hwnd(taskbar_hwnd);
 
-        Self { hwnd }
+        let menu = Self::build_menu();
+        let icon = TrayIconBuilder::new()
+            .with_menu(Box::new(menu))
+            .with_menu_on_left_click(false)
+            .with_icon(util::get_app_icon())
+            .with_tooltip("sys-stats")
+            .build()
+            .unwrap();
+
+        Self { hwnd, icon }
+    }
+
+    fn build_menu() -> Menu {
+        let menu = Menu::new();
+
+        let config_button = MenuItemBuilder::new()
+            .text("Config")
+            .enabled(true)
+            .id(MenuId::from_str("config").unwrap())
+            .build();
+        let quit_button = MenuItemBuilder::new()
+            .text("Quit")
+            .enabled(true)
+            .id(MenuId::from_str("quit").unwrap())
+            .build();
+
+        menu.append(&config_button).unwrap();
+        menu.append(&quit_button).unwrap();
+
+        menu
     }
 
     pub fn hwnd(&self) -> HWND {

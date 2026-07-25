@@ -26,4 +26,9 @@ sysinfo = "0.39"
 gfxinfo = { version = "0.1", features = ["default"]}
 serde = { version = "1.0", features = ["derive"]}
 toml = "1.0"
+open = "5"
 tray-icon = "0.24.1"
+
+[profile.release]
+lto = true
+strip = true

@@ -9,7 +9,7 @@ pub use graph::GraphWidget;
 pub use text::TextWidget;
 
 pub const WIDGET_MARGIN: u16 = 10;
-const WINDOW_PADDING: i32 = 0;
+const WINDOW_PADDING: i32 = 2;
 
 pub trait Widget {
     fn update(&mut self, monitor_store: &MonitorStore) {}

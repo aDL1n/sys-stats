@@ -12,8 +12,8 @@ pub mod window;
 use crate::config::Config;
 use crate::monitor::MonitorStore;
 use crate::monitor::cpu::CpuMonitor;
-use crate::monitor::ram::RamMonitor;
 use crate::monitor::gfxinfo::GfxMonitor;
+use crate::monitor::ram::RamMonitor;
 use crate::render::WindowRenderer;
 use crate::widget::WidgetStore;
 use crate::window::TaskbarWindow;
@@ -22,17 +22,16 @@ use std::io::ErrorKind;
 use std::path::PathBuf;
 use std::sync::OnceLock;
 use std::{env, fs, io};
-use windows::Win32;
+use tray_icon::{MouseButton, TrayIconEvent};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::Graphics::Gdi;
+use windows::Win32::Graphics::Gdi::{BeginPaint, EndPaint, PAINTSTRUCT};
 use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
-use windows::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent};
 use windows::Win32::UI::WindowsAndMessaging::{
-    DefWindowProcW, DispatchMessageW, EVENT_OBJECT_LOCATIONCHANGE, GetMessageW, MA_NOACTIVATE, MSG,
-    PostQuitMessage, SetTimer, TranslateMessage, WM_DESTROY, WM_MOUSEACTIVATE, WM_PAINT, WM_TIMER,
+    DefWindowProcW, DispatchMessageW, GetMessageW, MA_NOACTIVATE, MSG, PostQuitMessage, SetTimer,
+    TranslateMessage, WM_DESTROY, WM_MOUSEACTIVATE, WM_PAINT, WM_TIMER,
 };
 use windows::core::{PCWSTR, w};
-use windows::Win32::Graphics::Gdi::{BeginPaint, EndPaint, PAINTSTRUCT};
 
 const WINDOW_CLASS_NAME: PCWSTR = w!("sys-stats");
 
@@ -49,12 +48,11 @@ fn main() {
 
         let app_dir = get_or_create_app_dir().expect("Failed to get app dir");
 
-        let config: Config = Config::load(
-            config::get_or_create(&app_dir)
-                .expect("Cannot get config file path")
-                .as_path(),
-        )
-        .expect("failed to load config file");
+        let config_file_path =
+            config::get_or_create(&app_dir).expect("Cannot get config file path");
+
+        let config: Config =
+            Config::load(config_file_path.as_path()).expect("failed to load config file");
 
         let update_interval = config.update_interval_ms;
         let widgets = config.into_widgets();
@@ -79,24 +77,32 @@ fn main() {
             lock.set(window).expect("can't set window instance");
         });
 
-        let hook = SetWinEventHook(
-            EVENT_OBJECT_LOCATIONCHANGE,
-            EVENT_OBJECT_LOCATIONCHANGE,
-            None,
-            Some(win_event_proc),
-            0,
-            0,
-            0,
-        );
-
         let mut msg = MSG::default();
+        let tray_icon_event_receiver = TrayIconEvent::receiver();
+        let icon_menu_event_receiver = tray_icon::menu::MenuEvent::receiver();
+
         while GetMessageW(&mut msg, None, 0, 0).into() {
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
-        }
 
-        if !hook.is_invalid() {
-            UnhookWinEvent(hook).ok();
+            while let Ok(event) = tray_icon_event_receiver.try_recv() {
+                match event {
+                    TrayIconEvent::Click { button, .. } => {
+                        if button == MouseButton::Left {
+                            open::that_detached(&config_file_path).unwrap()
+                        }
+                    }
+                    _ => {}
+                }
+            }
+
+            while let Ok(menu_event) = icon_menu_event_receiver.try_recv() {
+                match menu_event.id.0.as_str() {
+                    "config" => open::that_detached(&config_file_path).unwrap(),
+                    "quit" => PostQuitMessage(0),
+                    _ => {}
+                }
+            }
         }
     }
 }
@@ -121,6 +127,7 @@ unsafe extern "system" fn wnd_proc(
                 }
 
                 Gdi::InvalidateRect(Some(hwnd), None, false);
+                update_window_position();
 
                 LRESULT(0)
             }
@@ -167,27 +174,6 @@ unsafe fn update_window_position() {
             window.update_position(position);
         }
     });
-}
-
-unsafe extern "system" fn win_event_proc(
-    _h_win_event_hook: Win32::UI::Accessibility::HWINEVENTHOOK,
-    event: u32,
-    hwnd: HWND,
-    _id_object: i32,
-    _id_child: i32,
-    _dw_event_thread: u32,
-    _dwms_event_time: u32,
-) {
-    if event != EVENT_OBJECT_LOCATIONCHANGE {
-        return;
-    }
-
-    let (taskbar_hwnd, tray_hwnd) =
-        taskbar::TASKBAR.with_borrow(|taskbar| (taskbar.hwnd(), taskbar.tray().hwnd()));
-
-    if hwnd == tray_hwnd || hwnd == taskbar_hwnd {
-        update_window_position();
-    }
 }
 
 fn get_or_create_app_dir() -> Result<PathBuf, io::Error> {
