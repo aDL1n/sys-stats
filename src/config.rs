@@ -1,6 +1,6 @@
 use crate::metric::{CpuMetric, MemoryMetric, MetricKind};
 use crate::widget::{GraphWidget, TextWidget, Widget};
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::error::Error;
 use std::path::{Path, PathBuf};
 use std::{fs, io};
@@ -20,11 +20,17 @@ pub enum WidgetConfig {
     Text {
         title: String,
 
-        #[serde(deserialize_with = "deserialize_metric")]
+        #[serde(
+            deserialize_with = "deserialize_metric",
+            serialize_with = "serialize_metric"
+        )]
         metric: MetricKind,
     },
     Graph {
-        #[serde(deserialize_with = "deserialize_metric")]
+        #[serde(
+            deserialize_with = "deserialize_metric",
+            serialize_with = "serialize_metric"
+        )]
         metric: MetricKind,
 
         width: u16,
@@ -53,6 +59,13 @@ where
     value
         .parse()
         .map_err(|error| serde::de::Error::custom(error))
+}
+
+fn serialize_metric<S>(metric: &MetricKind, serializer: S) -> Result<S::Ok, S::Error>
+where
+    S: Serializer,
+{
+    serializer.serialize_str(&metric.to_string())
 }
 
 impl Config {
@@ -93,31 +106,14 @@ impl Default for Config {
     }
 }
 
-const DEFAULT_CONFIG: &str = r#"version = 1
-update_interval_ms = 500
-
-[[widgets]]
-type = "graph"
-metric = "cpu.usage"
-width = 40
-max_value = 100.0
-
-[[widgets]]
-type = "text"
-title = "CPU"
-metric = "cpu.usage"
-
-[[widgets]]
-type = "text"
-title = "RAM"
-metric = "ram.used"
-"#;
-
 pub fn get_or_create(app_dir: &PathBuf) -> io::Result<PathBuf> {
     let file_path = app_dir.join("config.toml");
 
     if !file_path.exists() || fs::metadata(&file_path)?.len() == 0 {
-        fs::write(&file_path, DEFAULT_CONFIG)?;
+        fs::write(
+            &file_path,
+            toml::to_string_pretty(&Config::default()).unwrap(),
+        )?;
     }
 
     Ok(file_path)

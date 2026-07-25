@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fmt;
+use std::fmt::Display;
 use std::str::FromStr;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize, Serialize)]
@@ -59,6 +60,32 @@ impl FromStr for MetricKind {
             "vram.usage" => Ok(MetricKind::Vram(MemoryMetric::Usage)),
             _ => Err(MetricParseError),
         }
+    }
+}
+
+impl Display for MetricKind {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let string = match self {
+            MetricKind::Cpu(metric) => match metric {
+                CpuMetric::Usage => "cpu.usage",
+                CpuMetric::Frequency => "cpu.frequency",
+            },
+            MetricKind::Gpu(metric) => match metric {
+                GpuMetric::Usage => "gpu.usage",
+                GpuMetric::Temperature => "gpu.temperature",
+            },
+            MetricKind::Ram(metric) => match metric {
+                MemoryMetric::Used => "ram.used",
+                MemoryMetric::Free => "ram.free",
+                MemoryMetric::Usage => "ram.usage",
+            },
+            MetricKind::Vram(metric) => match metric {
+                MemoryMetric::Used => "vram.used",
+                MemoryMetric::Free => "vram.free",
+                MemoryMetric::Usage => "vram.usage",
+            },
+        };
+        write!(formatter, "{}", string)
     }
 }
 

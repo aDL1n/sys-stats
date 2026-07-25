@@ -1,6 +1,12 @@
 # sys-stats
 System resource monitor in the taskbar
 
+> [!IMPORTANT]
+> This app is written only for Windows
+
+> [!WARNING]
+> Windows 11 is not currently supported
+
 ![img.png](.github/assets/img.png)
 
 ## Features
@@ -15,10 +21,16 @@ System resource monitor in the taskbar
 - Display values as a graph
 
 ## Installation 
-Download the latest version from the [releases]() page and just run it
+Download the latest version from the [releases](https://github.com/aDL1n/sys-stats/releases) page and just run it
+
+## Configuration
+```toml
+
+```
 
 ## TODO
-- [ ] Add windows 11 support
+- [ ] Add Windows 11 support
+- [ ] Add vertical taskbar position support
 - [ ] Add GUI configurator
 - [ ] Add disk usage monitor
 - [ ] Add vertical graph
