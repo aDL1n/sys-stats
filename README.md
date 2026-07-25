@@ -24,8 +24,47 @@ System resource monitor in the taskbar
 Download the latest version from the [releases](https://github.com/aDL1n/sys-stats/releases) page and just run it
 
 ## Configuration
+You can add and modify the widgets and metrics that are displayed. 
+Below is an example configuration
 ```toml
+version = 1
+update_interval_ms = 1000
 
+[[widgets]]
+type = "graph"
+metric = "cpu.usage"
+width = 40
+max_value = 100.0
+
+[[widgets]]
+type = "text"
+title = "CPU"
+metric = "cpu.usage"
+
+[[widgets]]
+type = "text"
+title = "RAM"
+metric = "ram.used"
+
+[[widgets]]
+type = "text"
+title = "GPU"
+metric = "gpu.usage"
+```
+
+## Metrics 
+All available metrics
+```text
+cpu.usage
+cpu.frequency
+gpu.usage
+gpu.temperature
+ram.used
+ram.free
+ram.usage
+vram.used
+vram.free
+vram.usage
 ```
 
 ## TODO

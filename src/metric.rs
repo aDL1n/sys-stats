@@ -34,7 +34,7 @@ pub enum MetricKind {
 #[derive(Debug, Clone)]
 pub struct MetricParseError;
 
-impl fmt::Display for MetricParseError {
+impl Display for MetricParseError {
     fn fmt(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
         write!(formatter, "invalid metric name")
     }
