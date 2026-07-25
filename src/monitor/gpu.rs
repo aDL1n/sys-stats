@@ -1,9 +1,9 @@
-use crate::metric::{GpuMetric, MemoryMetric, Metric, MetricKind, MetricSet};
+use crate::metric::{GpuMetric, Metric, MetricKind, MetricSet};
 use crate::monitor::Monitor;
-use all_smi::AllSmi;
+use gfxinfo::Gpu;
 
 pub struct GpuMonitor {
-    smi: AllSmi,
+    gpu: Box<dyn Gpu>,
     metrics: MetricSet,
 }
 
@@ -18,15 +18,10 @@ impl GpuMonitor {
             MetricKind::Gpu(GpuMetric::Temperature),
             Metric::new(|value| format!("{value:.0}°")),
         );
-        metrics.register(
-            MetricKind::Gpu(GpuMetric::Frequency),
-            Metric::new(|value| format!("{value:.0} MHz")),
-        );
 
-        Self {
-            smi: AllSmi::new().unwrap(),
-            metrics,
-        }
+        let gpu = gfxinfo::active_gpu().unwrap();
+
+        Self { gpu, metrics }
     }
 }
 
@@ -38,18 +33,16 @@ impl Default for GpuMonitor {
 
 impl Monitor for GpuMonitor {
     fn update(&mut self) {
-        if let Some(gpu_info) = self.smi.get_gpu_info().first() {
-            self.metrics
-                .set_value(MetricKind::Gpu(GpuMetric::Usage), gpu_info.utilization as f32);
-            self.metrics.set_value(
-                MetricKind::Gpu(GpuMetric::Temperature),
-                gpu_info.temperature as f32,
-            );
-            self.metrics.set_value(
-                MetricKind::Gpu(GpuMetric::Frequency),
-                gpu_info.frequency as f32,
-            );
-        }
+        let gpu_info = self.gpu.info();
+
+        self.metrics.set_value(
+            MetricKind::Gpu(GpuMetric::Usage),
+            gpu_info.load_pct() as f32,
+        );
+        self.metrics.set_value(
+            MetricKind::Gpu(GpuMetric::Temperature),
+            gpu_info.temperature() as f32,
+        );
     }
 
     fn metrics(&self) -> &MetricSet {

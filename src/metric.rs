@@ -1,7 +1,7 @@
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fmt;
 use std::str::FromStr;
-use serde::{Deserialize, Serialize, Serializer};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize, Serialize)]
 pub enum CpuMetric {
@@ -13,7 +13,6 @@ pub enum CpuMetric {
 pub enum GpuMetric {
     Usage,
     Temperature,
-    Frequency,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize, Serialize)]
@@ -50,7 +49,6 @@ impl FromStr for MetricKind {
 
             "gpu.usage" => Ok(MetricKind::Gpu(GpuMetric::Usage)),
             "gpu.temperature" => Ok(MetricKind::Gpu(GpuMetric::Temperature)),
-            "gpu.frequency" => Ok(MetricKind::Gpu(GpuMetric::Frequency)),
 
             "ram.used" => Ok(MetricKind::Ram(MemoryMetric::Used)),
             "ram.free" => Ok(MetricKind::Ram(MemoryMetric::Free)),

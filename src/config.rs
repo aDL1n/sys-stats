@@ -2,9 +2,8 @@ use crate::metric::{CpuMetric, MemoryMetric, MetricKind};
 use crate::widget::{GraphWidget, TextWidget, Widget};
 use serde::{Deserialize, Deserializer, Serialize};
 use std::error::Error;
-use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
-use std::{env, fs, io};
+use std::{fs, io};
 
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]

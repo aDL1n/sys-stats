@@ -1,6 +1,6 @@
 use crate::metric::{CpuMetric, Metric, MetricKind, MetricSet};
 use crate::monitor::Monitor;
-use sysinfo::{Components, CpuRefreshKind, RefreshKind, System};
+use sysinfo::{CpuRefreshKind, RefreshKind, System};
 
 pub struct CpuMonitor {
     system: System,
@@ -48,7 +48,8 @@ impl Monitor for CpuMonitor {
         let frequency = if cpus.is_empty() {
             0.0
         } else {
-            (cpus.iter().map(|cpu| cpu.frequency() as f32).sum::<f32>() / cpus.len() as f32) / 1000.0
+            (cpus.iter().map(|cpu| cpu.frequency() as f32).sum::<f32>() / cpus.len() as f32)
+                / 1000.0
         };
         self.metrics
             .set_value(MetricKind::Cpu(CpuMetric::Frequency), frequency);

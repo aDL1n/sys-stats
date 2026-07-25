@@ -19,16 +19,14 @@ use crate::render::WindowRenderer;
 use crate::widget::WidgetStore;
 use crate::window::TaskbarWindow;
 use std::cell::RefCell;
-use std::{env, fs, io};
 use std::io::ErrorKind;
 use std::path::PathBuf;
 use std::sync::OnceLock;
+use std::{env, fs, io};
 use windows::Win32;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::Graphics::Gdi;
 use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
-use windows::Win32::System::ProcessStatus::EmptyWorkingSet;
-use windows::Win32::System::Threading::GetCurrentProcess;
 use windows::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent};
 use windows::Win32::UI::WindowsAndMessaging::{
     DefWindowProcW, DispatchMessageW, EVENT_OBJECT_LOCATIONCHANGE, GetMessageW, MA_NOACTIVATE, MSG,
@@ -48,16 +46,15 @@ thread_local! {
 fn main() {
     unsafe {
         CoInitializeEx(None, COINIT_MULTITHREADED).unwrap();
-        
-        let app_dir = get_or_create_app_dir()
-            .expect("Failed to get app dir");
 
-        let config: Config =
-            Config::load(
-                config::get_or_create(&app_dir)
-                    .expect("Cannot get config file path")
-                    .as_path())
-                .expect("failed to load config file");
+        let app_dir = get_or_create_app_dir().expect("Failed to get app dir");
+
+        let config: Config = Config::load(
+            config::get_or_create(&app_dir)
+                .expect("Cannot get config file path")
+                .as_path(),
+        )
+        .expect("failed to load config file");
 
         let update_interval = config.update_interval_ms;
         let widgets = config.into_widgets();
@@ -92,8 +89,6 @@ fn main() {
             0,
             0,
         );
-
-        EmptyWorkingSet(GetCurrentProcess()).ok();
 
         update_window_position();
 
@@ -205,6 +200,6 @@ fn get_or_create_app_dir() -> Result<PathBuf, io::Error> {
 
     let config_dir = PathBuf::from(appdata).join("sys-stats");
     fs::create_dir_all(&config_dir).expect("Can't create app dir");
-    
+
     Ok(config_dir)
 }
