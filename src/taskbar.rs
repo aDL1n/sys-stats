@@ -1,14 +1,19 @@
+use crate::util;
 use std::cell::RefCell;
 use std::str::FromStr;
-use tray_icon::{TrayIcon, TrayIconBuilder};
 use tray_icon::menu::{Menu, MenuId, MenuItemBuilder};
+use tray_icon::{TrayIcon, TrayIconBuilder};
 use windows::Win32::Foundation::{HWND, RECT};
 use windows::Win32::UI::WindowsAndMessaging::{FindWindowExW, FindWindowW, GetWindowRect};
 use windows::core::w;
-use crate::util;
 
 thread_local! {
     pub static TASKBAR: RefCell<Taskbar> = RefCell::new(Taskbar::new())
+}
+
+pub enum TaskbarPositionType {
+    VERTICAL,
+    HORIZONTAL
 }
 
 pub struct Taskbar {
@@ -34,6 +39,19 @@ impl Taskbar {
             GetWindowRect(self.hwnd, &mut rect).expect("Can't get taskbar rectangle");
 
             rect
+        }
+    }
+
+    pub fn get_position_type(&self) -> TaskbarPositionType {
+        let rect = self.get_rect();
+
+        let width = rect.right - rect.left;
+        let height = rect.bottom - rect.top;
+
+        if width > height {
+            TaskbarPositionType::HORIZONTAL
+        } else {
+            TaskbarPositionType::VERTICAL
         }
     }
 

@@ -1,4 +1,5 @@
 use crate::metric::{CpuMetric, MemoryMetric, MetricKind};
+use crate::widget::bar::VerticalBarWidget;
 use crate::widget::{GraphWidget, TextWidget, Widget};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::error::Error;
@@ -36,6 +37,16 @@ pub enum WidgetConfig {
         width: u16,
         max_value: f32,
     },
+    VerticalBar {
+        #[serde(
+            deserialize_with = "deserialize_metric",
+            serialize_with = "serialize_metric"
+        )]
+        metric: MetricKind,
+
+        width: u16,
+        max_value: f32,
+    },
 }
 
 impl WidgetConfig {
@@ -47,6 +58,11 @@ impl WidgetConfig {
                 width,
                 max_value,
             } => Box::new(GraphWidget::new(metric, width).with_max_value(max_value)),
+            WidgetConfig::VerticalBar {
+                metric,
+                width,
+                max_value,
+            } => Box::new(VerticalBarWidget::new(metric, width).with_max_value(max_value)),
         }
     }
 }

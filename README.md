@@ -52,6 +52,12 @@ metric = "ram.used"
 type = "text"
 title = "GPU"
 metric = "gpu.usage"
+
+[[widgets]]
+type = "vertical_bar"
+metric = "vram.usage"
+width = 12
+max_value = 100.0
 ```
 
 ### Metrics 
@@ -67,6 +73,14 @@ ram.usage
 vram.used
 vram.free
 vram.usage
+```
+
+### Widget types
+All available widget types
+```text
+text
+graph
+vertical_bar
 ```
 
 ## TODO

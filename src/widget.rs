@@ -4,6 +4,7 @@ use crate::util::Position;
 
 pub mod graph;
 pub mod text;
+pub mod bar;
 
 pub use graph::GraphWidget;
 pub use text::TextWidget;
@@ -33,7 +34,7 @@ impl WidgetStore {
     }
     
     pub fn add_widgets(&mut self, widgets: Vec<Box<dyn Widget>>) {
-        self.widgets = widgets;
+        self.widgets.extend(widgets);
     }
 
     pub fn widgets_mut(&mut self) -> &mut [Box<dyn Widget>] {

@@ -65,9 +65,7 @@ fn main() {
             store.add_monitor(GfxMonitor::new());
         });
 
-        WIDGET_STORE.with_borrow_mut(|store| {
-            store.add_widgets(widgets);
-        });
+        WIDGET_STORE.with_borrow_mut(|store| store.add_widgets(widgets));
 
         TASKBAR_WINDOW.with(|lock| {
             let window = TaskbarWindow::create(taskbar_hwnd, WINDOW_CLASS_NAME)
