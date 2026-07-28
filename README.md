@@ -26,6 +26,8 @@ Download the latest version from the [releases](https://github.com/aDL1n/sys-sta
 ## Configuration
 You can add and modify the widgets and metrics that are displayed. 
 Below is an example configuration
+
+### Example
 ```toml
 version = 1
 update_interval_ms = 1000
@@ -52,7 +54,7 @@ title = "GPU"
 metric = "gpu.usage"
 ```
 
-## Metrics 
+### Metrics 
 All available metrics
 ```text
 cpu.usage
