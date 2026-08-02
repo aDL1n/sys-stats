@@ -88,7 +88,7 @@ vertical_bar
 - [ ] Add vertical taskbar position support
 - [ ] Add GUI configurator
 - [ ] Add disk usage monitor
-- [ ] Add vertical graph
+- [x] Add vertical graph
 - [ ] Add icon support to text and vertical graph widgets
 - [ ] Add text color customization
 - [ ] Add graph variations and color customization
