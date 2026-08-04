@@ -1,13 +1,13 @@
 use crate::metric::{GpuMetric, MemoryMetric, Metric, MetricKind, MetricSet};
 use crate::monitor::Monitor;
-use gfxinfo::Gpu;
+use gpu::GpuInfo;
 
-pub struct GfxMonitor {
-    gpu: Box<dyn Gpu>,
+pub struct GpuMonitor {
+    gpu: Box<dyn GpuInfo>,
     metrics: MetricSet,
 }
 
-impl GfxMonitor {
+impl GpuMonitor {
     pub fn new() -> Self {
         let mut metrics = MetricSet::default();
 
@@ -31,33 +31,31 @@ impl GfxMonitor {
             Metric::new(|value| format!("{value:.0}%")),
         );
 
-        let gpu = gfxinfo::active_gpu().unwrap();
+        let gpu = gpu::gpu(0).unwrap();
 
         Self { gpu, metrics }
     }
 }
 
-impl Default for GfxMonitor {
+impl Default for GpuMonitor {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Monitor for GfxMonitor {
+impl Monitor for GpuMonitor {
     fn update(&mut self) {
-        let gpu_info = self.gpu.info();
-
         self.metrics.set_value(
             MetricKind::Gpu(GpuMetric::Usage),
-            gpu_info.load_pct() as f32,
+            self.gpu.load_pct() as f32,
         );
         self.metrics.set_value(
             MetricKind::Gpu(GpuMetric::Temperature),
-            gpu_info.temperature() as f32,
+            self.gpu.temperature() as f32,
         );
         
-        let used = bytes_to_gigabytes(gpu_info.used_vram());
-        let total = bytes_to_gigabytes(gpu_info.total_vram());
+        let used = bytes_to_gigabytes(self.gpu.used_vram());
+        let total = bytes_to_gigabytes(self.gpu.total_vram());
         let free = (total - used).max(0.0);
         let usage = percentage(used, total);
 

@@ -12,7 +12,7 @@ pub mod window;
 use crate::config::Config;
 use crate::monitor::MonitorStore;
 use crate::monitor::cpu::CpuMonitor;
-use crate::monitor::gfxinfo::GfxMonitor;
+use crate::monitor::gpu::GpuMonitor;
 use crate::monitor::ram::RamMonitor;
 use crate::render::WindowRenderer;
 use crate::widget::WidgetStore;
@@ -62,7 +62,7 @@ fn main() {
         MONITOR_STORE.with_borrow_mut(|store| {
             store.add_monitor(CpuMonitor::new());
             store.add_monitor(RamMonitor::new());
-            store.add_monitor(GfxMonitor::new());
+            store.add_monitor(GpuMonitor::new());
         });
 
         WIDGET_STORE.with_borrow_mut(|store| store.add_widgets(widgets));

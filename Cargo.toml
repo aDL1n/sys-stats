@@ -1,6 +1,6 @@
 [package]
 name = "sys-stats"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 
 [dependencies]
@@ -23,11 +23,11 @@ windows = {
     ]
 }
 sysinfo = "0.39"
-gfxinfo = { version = "0.1", features = ["default"]}
 serde = { version = "1.0", features = ["derive"]}
 toml = "1.0"
 open = "5"
 tray-icon = "0.24.1"
+gpu = { path = "crates/gpu" }
 
 [profile.release]
 lto = true

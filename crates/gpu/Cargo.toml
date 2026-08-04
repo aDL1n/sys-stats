@@ -1,0 +1,13 @@
+[package]
+name = "gpu"
+version = "0.0.1"
+edition = "2024"
+
+[dependencies]
+windows = { version = "0.62", features = [
+    "Win32_System_Performance",
+    "Win32_Foundation",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+] }
+nvml-wrapper = "0.12"

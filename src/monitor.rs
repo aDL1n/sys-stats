@@ -1,6 +1,6 @@
 pub mod cpu;
 pub mod ram;
-pub mod gfxinfo;
+pub mod gpu;
 
 use crate::metric::{Metric, MetricKind, MetricSet};
 
