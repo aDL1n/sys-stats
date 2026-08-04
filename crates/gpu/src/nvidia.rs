@@ -1,57 +1,34 @@
-use nvml_wrapper::{
-  enum_wrappers::device::TemperatureSensor,
-  Nvml,
-};
-use std::error::Error;
-use crate::GpuInfo;
+use crate::TemperatureSensor;
+use nvml_wrapper::error::NvmlError;
+use nvml_wrapper::{Device, Nvml};
+use std::sync::OnceLock;
 
-pub(crate) struct NvidiaGpuInfo {
-  nvml: Nvml,
-  device_index: u32,
+static NVML_INSTANCE: OnceLock<Result<Nvml, NvmlError>> = OnceLock::new();
+
+fn get_nvml() -> Option<&'static Nvml> {
+    NVML_INSTANCE.get_or_init(|| Nvml::init()).as_ref().ok()
 }
 
-impl GpuInfo for NvidiaGpuInfo {
-  fn total_vram(&self) -> u64 {
-    self.nvml
-        .device_by_index(self.device_index)
-        .and_then(|device| device.memory_info())
-        .map(|info| info.total)
-        .unwrap_or(0)
-  }
-
-  fn used_vram(&self) -> u64 {
-    self.nvml
-        .device_by_index(self.device_index)
-        .and_then(|device| device.memory_info())
-        .map(|info| info.used)
-        .unwrap_or(0)
-  }
-
-  fn load_pct(&self) -> u32 {
-    self.nvml
-        .device_by_index(self.device_index)
-        .and_then(|device| device.utilization_rates())
-        .map(|usage| usage.gpu)
-        .unwrap_or(0)
-  }
-
-  fn temperature(&self) -> u32 {
-    self.nvml
-        .device_by_index(self.device_index)
-        .and_then(|device| device.temperature(TemperatureSensor::Gpu))
-        .map(|temperature| temperature * 1000)
-        .unwrap_or(0)
-  }
+pub(crate) struct NvidiaTemperatureSensor<'a> {
+    device: Device<'a>,
 }
 
-pub(crate) fn gpu(device_index: u32) -> Result<NvidiaGpuInfo, Box<dyn Error>> {
-  let nvml = Nvml::init()?;
+impl<'a> NvidiaTemperatureSensor<'a> {
+    pub(crate) fn new(device_index: u32) -> Option<Box<dyn TemperatureSensor + 'a>> {
+        let device = get_nvml()?.device_by_index(device_index);
 
-  //check device exists
-  nvml.device_by_index(device_index)?;
+        match device {
+            Ok(device) => Some(Box::new(Self { device })),
+            Err(_) => None,
+        }
+    }
+}
 
-  Ok(NvidiaGpuInfo {
-    nvml,
-    device_index,
-  })
+impl<'a> TemperatureSensor for NvidiaTemperatureSensor<'a> {
+    fn get(&self) -> u32 {
+        self.device
+            .temperature(nvml_wrapper::enum_wrappers::device::TemperatureSensor::Gpu)
+            .map(|temperature| temperature * 1000)
+            .unwrap_or(0)
+    }
 }

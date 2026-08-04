@@ -62,7 +62,7 @@ fn main() {
         MONITOR_STORE.with_borrow_mut(|store| {
             store.add_monitor(CpuMonitor::new());
             store.add_monitor(RamMonitor::new());
-            store.add_monitor(GpuMonitor::new());
+            store.add_monitor(GpuMonitor::new(0));
         });
 
         WIDGET_STORE.with_borrow_mut(|store| store.add_widgets(widgets));

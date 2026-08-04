@@ -12,7 +12,7 @@ System resource monitor in the taskbar
 ## Features
 - CPU usage
 - GPU usage
-- GPU temperature
+- GPU temperature (Now supports only for nvidia)
 - Free/used RAM in GB
 - RAM usage (percent)
 - Free/used video memory in GB
