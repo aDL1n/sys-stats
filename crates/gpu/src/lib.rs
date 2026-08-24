@@ -1,7 +1,9 @@
 use crate::nvidia::NvidiaTemperatureSensor;
+use std::collections::HashMap;
 use std::mem::MaybeUninit;
 use std::{error::Error, slice};
-use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, IDXGIFactory1};
+use windows::Win32::Foundation::LUID;
+use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, DXGI_ADAPTER_DESC1, IDXGIFactory1};
 use windows::Win32::System::Performance::{
     PDH_CSTATUS_NEW_DATA, PDH_CSTATUS_VALID_DATA, PDH_FMT_COUNTERVALUE_ITEM_W, PDH_FMT_DOUBLE,
     PDH_HCOUNTER, PDH_HQUERY, PDH_MORE_DATA, PdhAddEnglishCounterW, PdhCloseQuery,
@@ -26,6 +28,9 @@ pub struct Gpu {
 
 impl Gpu {
     fn new(device_index: u32) -> Result<Self, Box<dyn Error>> {
+
+        let adapter_description = adapter_description(device_index)?;
+
         Ok(Self {
             total_vram: total_vram(device_index)?,
             used_vram: 0,
@@ -33,7 +38,7 @@ impl Gpu {
 
             temperature_sensor: NvidiaTemperatureSensor::new(device_index),
 
-            pdh: PdhQuery::new()?,
+            pdh: PdhQuery::new(adapter_description.AdapterLuid)?,
         })
     }
 
@@ -69,6 +74,16 @@ pub fn gpu(device_index: u32) -> Result<Gpu, Box<dyn Error>> {
     Gpu::new(device_index)
 }
 
+fn adapter_description(device_index: u32) -> Result<DXGI_ADAPTER_DESC1, Box<dyn Error>> {
+    unsafe {
+        let factory: IDXGIFactory1 = CreateDXGIFactory1()?;
+        let adapter = factory.EnumAdapters1(device_index)?;
+        let description = adapter.GetDesc1()?;
+
+        Ok(description)
+    }
+}
+
 fn total_vram(device_index: u32) -> Result<u64, Box<dyn Error>> {
     unsafe {
         let factory: IDXGIFactory1 = CreateDXGIFactory1()?;
@@ -82,14 +97,17 @@ fn total_vram(device_index: u32) -> Result<u64, Box<dyn Error>> {
 struct PdhQuery {
     query: QueryGuard,
 
+    adapter_luid: String,
+
     usage_counter: PDH_HCOUNTER,
     vram_counter: PDH_HCOUNTER,
+
     usage_buffer: Vec<MaybeUninit<PDH_FMT_COUNTERVALUE_ITEM_W>>,
     vram_buffer: Vec<MaybeUninit<PDH_FMT_COUNTERVALUE_ITEM_W>>,
 }
 
 impl PdhQuery {
-    fn new() -> Result<Self, Box<dyn Error>> {
+    fn new(adapter_luid: LUID) -> Result<Self, Box<dyn Error>> {
         let mut query = PDH_HQUERY::default();
 
         check_pdh(
@@ -109,8 +127,12 @@ impl PdhQuery {
 
         Ok(Self {
             query,
+
+            adapter_luid: format_luid(adapter_luid),
+
             usage_counter,
             vram_counter,
+
             usage_buffer: Vec::new(),
             vram_buffer: Vec::new(),
         })
@@ -122,8 +144,16 @@ impl PdhQuery {
             "PdhCollectQueryData",
         )?;
 
-        let usage = read_sum(self.usage_counter, &mut self.usage_buffer)?;
-        let vram = read_sum(self.vram_counter, &mut self.vram_buffer)?;
+        let usage = read_gpu_usage(
+            self.usage_counter,
+            &mut self.usage_buffer,
+            self.adapter_luid.as_str(),
+        )?;
+        let vram = read_gpu_memory(
+            self.vram_counter,
+            &mut self.vram_buffer,
+            self.adapter_luid.as_str(),
+        )?;
 
         Ok((
             usage.clamp(0.0, 100.0).round() as u32,
@@ -132,10 +162,55 @@ impl PdhQuery {
     }
 }
 
-fn read_sum(
+fn read_gpu_usage(
     counter: PDH_HCOUNTER,
     buffer: &mut Vec<MaybeUninit<PDH_FMT_COUNTERVALUE_ITEM_W>>,
+    adapter_luid: &str,
 ) -> Result<f64, Box<dyn Error>> {
+    let mut engines: HashMap<String, f64> = HashMap::new();
+
+    for_each_counter_value(counter, buffer, |instance_name, value| {
+        let instance_name = instance_name.to_ascii_lowercase();
+
+        if !instance_name.contains(adapter_luid) {
+            return;
+        }
+
+        let Some(engine_start) = instance_name.find("_phys_") else {
+            return;
+        };
+
+        let engine = instance_name[engine_start..].to_owned();
+
+        *engines.entry(engine).or_default() += value.max(0.0);
+    })?;
+
+    Ok(engines.into_values().fold(0.0_f64, f64::max))
+}
+
+fn read_gpu_memory(
+    counter: PDH_HCOUNTER,
+    buffer: &mut Vec<MaybeUninit<PDH_FMT_COUNTERVALUE_ITEM_W>>,
+    adapter_luid: &str,
+) -> Result<f64, Box<dyn Error>> {
+    let mut total = 0.0;
+
+    for_each_counter_value(counter, buffer, |instance_name, value| {
+        let instance_name = instance_name.to_ascii_lowercase();
+
+        if instance_name.contains(adapter_luid) {
+            total += value.max(0.0);
+        }
+    })?;
+
+    Ok(total)
+}
+
+fn for_each_counter_value(
+    counter: PDH_HCOUNTER,
+    buffer: &mut Vec<MaybeUninit<PDH_FMT_COUNTERVALUE_ITEM_W>>,
+    mut visitor: impl FnMut(&str, f64),
+) -> Result<(), Box<dyn Error>> {
     let mut bytes = 0;
     let mut count = 0;
 
@@ -144,14 +219,18 @@ fn read_sum(
     };
 
     if status != PDH_MORE_DATA {
-        return Err(format!("PDH size: 0x{status:08X}").into());
+        return Err(format!(
+            "PdhGetFormattedCounterArrayW(size): \
+             0x{status:08X}"
+        )
+        .into());
     }
 
     let item_size = size_of::<PDH_FMT_COUNTERVALUE_ITEM_W>();
-    let required = (bytes as usize).div_ceil(item_size);
+    let required_items = (bytes as usize).div_ceil(item_size);
 
-    if buffer.len() < required {
-        buffer.resize_with(required, MaybeUninit::uninit);
+    if buffer.len() < required_items {
+        buffer.resize_with(required_items, MaybeUninit::uninit);
     }
 
     bytes = (buffer.len() * item_size) as u32;
@@ -166,7 +245,7 @@ fn read_sum(
                 Some(buffer.as_mut_ptr().cast()),
             )
         },
-        "PdhGetFormattedCounterArrayW",
+        "PdhGetFormattedCounterArrayW(values)",
     )?;
 
     let items = unsafe {
@@ -176,16 +255,37 @@ fn read_sum(
         )
     };
 
-    Ok(items
-        .iter()
-        .filter(|item| {
-            item.FmtValue.CStatus == PDH_CSTATUS_VALID_DATA
-                || item.FmtValue.CStatus == PDH_CSTATUS_NEW_DATA
-        })
-        .map(|item| unsafe { item.FmtValue.Anonymous.doubleValue })
-        .filter(|value| value.is_finite())
-        .sum())
+    for item in items {
+        let status = item.FmtValue.CStatus;
+
+        if status != PDH_CSTATUS_VALID_DATA && status != PDH_CSTATUS_NEW_DATA {
+            continue;
+        }
+
+        let value = unsafe { item.FmtValue.Anonymous.doubleValue };
+
+        if !value.is_finite() || item.szName.is_null() {
+            continue;
+        }
+
+        let Ok(instance_name) = (unsafe { item.szName.to_string() }) else {
+            continue;
+        };
+
+        visitor(&instance_name, value);
+    }
+
+    Ok(())
 }
+
+fn format_luid(luid: LUID) -> String {
+    format!(
+        "luid_0x{:08x}_0x{:08x}",
+        luid.HighPart as u32,
+        luid.LowPart,
+    )
+}
+
 
 fn add_counter(query: PDH_HQUERY, path: &str) -> Result<PDH_HCOUNTER, Box<dyn Error>> {
     let wide_path: Vec<u16> = path.encode_utf16().chain(std::iter::once(0)).collect();
