@@ -1,16 +1,16 @@
-use crate::metric::MetricKind;
+use crate::metric::{MetricKind, MetricRef};
 use crate::render::{Text, WidgetRenderContext};
 use crate::util::{self, Position};
 use crate::widget::Widget;
 
 pub struct TextWidget {
     title: String,
-    metric: MetricKind,
+    metric: MetricRef,
     width: u16,
 }
 
 impl TextWidget {
-    pub fn new(title: impl Into<String>, metric: MetricKind) -> Self {
+    pub fn new(title: impl Into<String>, metric: MetricRef) -> Self {
         Self {
             title: title.into(),
             metric,
@@ -21,7 +21,7 @@ impl TextWidget {
 
 impl Widget for TextWidget {
     fn draw(&mut self, context: &WidgetRenderContext, position: Position, height: u16) {
-        let Some(metric) = context.monitor_store.get_metric(self.metric) else {
+        let Some(metric) = context.monitor_store.get_metric(&self.metric) else {
             return;
         };
 

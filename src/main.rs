@@ -55,14 +55,18 @@ fn main() {
             Config::load(config_file_path.as_path()).expect("failed to load config file");
 
         let update_interval = config.update_interval_ms;
-        let widgets = config.into_widgets();
 
-        let taskbar_hwnd = taskbar::TASKBAR.with_borrow(|taskbar| taskbar.hwnd());
+        let mut monitor_store = MonitorStore::new();
+
+        let widgets = config
+            .into_widgets(&mut monitor_store)
+            .expect("failed to create widgets and monitors");
+
+        let taskbar_hwnd =
+            taskbar::TASKBAR.with_borrow(|taskbar| taskbar.hwnd());
 
         MONITOR_STORE.with_borrow_mut(|store| {
-            store.add_monitor(CpuMonitor::new());
-            store.add_monitor(RamMonitor::new());
-            store.add_monitor(GpuMonitor::new(0));
+            *store = monitor_store;
         });
 
         WIDGET_STORE.with_borrow_mut(|store| store.add_widgets(widgets));

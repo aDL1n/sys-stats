@@ -1,18 +1,18 @@
-use crate::metric::MetricKind;
+use crate::metric::{MetricKind, MetricRef};
 use crate::monitor::MonitorStore;
 use crate::render::WidgetRenderContext;
 use crate::util::{self, BoundedQueue, Position};
 use crate::widget::Widget;
 
 pub struct GraphWidget {
-    metric: MetricKind,
+    metric: MetricRef,
     width: u16,
     max_value: f32,
     values: BoundedQueue<f32>,
 }
 
 impl GraphWidget {
-    pub fn new(metric: MetricKind, width: u16) -> Self {
+    pub fn new(metric: MetricRef, width: u16) -> Self {
         assert!(width > 0, "graph width must be positive");
 
         Self {
@@ -32,13 +32,13 @@ impl GraphWidget {
 
 impl Widget for GraphWidget {
     fn update(&mut self, monitor_store: &MonitorStore) {
-        if let Some(metric) = monitor_store.get_metric(self.metric) {
+        if let Some(metric) = monitor_store.get_metric(&self.metric) {
             self.values.push(metric.value());
         }
     }
 
     fn draw(&mut self, context: &WidgetRenderContext, position: Position, height: u16) {
-        if context.monitor_store.get_metric(self.metric).is_none() {
+        if context.monitor_store.get_metric(&self.metric).is_none() {
             return;
         }
 

@@ -1,4 +1,5 @@
-use crate::metric::{CpuMetric, MemoryMetric, MetricKind};
+use crate::metric::{CpuMetric, MemoryMetric, MetricKind, MetricRef};
+use crate::monitor::MonitorStore;
 use crate::widget::bar::VerticalBarWidget;
 use crate::widget::{GraphWidget, TextWidget, Widget};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -26,6 +27,9 @@ pub enum WidgetConfig {
             serialize_with = "serialize_metric"
         )]
         metric: MetricKind,
+
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        device_index: Option<u32>,
     },
     Graph {
         #[serde(
@@ -35,7 +39,12 @@ pub enum WidgetConfig {
         metric: MetricKind,
 
         width: u16,
+
+        #[serde(default = "max_value_default")]
         max_value: f32,
+
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        device_index: Option<u32>,
     },
     VerticalBar {
         #[serde(
@@ -45,23 +54,52 @@ pub enum WidgetConfig {
         metric: MetricKind,
 
         width: u16,
+
+        #[serde(default = "max_value_default")]
         max_value: f32,
+
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        device_index: Option<u32>,
     },
 }
 
+fn max_value_default() -> f32 {
+    100.0
+}
+
 impl WidgetConfig {
-    pub fn into_widget(self) -> Box<dyn Widget> {
+    pub fn metric_ref(&self) -> Result<MetricRef, Box<dyn Error>> {
+        let (metric, device_index) = match self {
+            WidgetConfig::Text {
+                metric,
+                device_index,
+                ..
+            }
+            | WidgetConfig::Graph {
+                metric,
+                device_index,
+                ..
+            }
+            | WidgetConfig::VerticalBar {
+                metric,
+                device_index,
+                ..
+            } => (*metric, *device_index),
+        };
+
+        Ok(MetricRef::new(metric, device_index))
+    }
+
+    fn into_widget(self, metric: MetricRef) -> Box<dyn Widget> {
         match self {
-            WidgetConfig::Text { title, metric } => Box::new(TextWidget::new(title, metric)),
+            WidgetConfig::Text { title, .. } => Box::new(TextWidget::new(title, metric)),
+
             WidgetConfig::Graph {
-                metric,
-                width,
-                max_value,
+                width, max_value, ..
             } => Box::new(GraphWidget::new(metric, width).with_max_value(max_value)),
+
             WidgetConfig::VerticalBar {
-                metric,
-                width,
-                max_value,
+                width, max_value, ..
             } => Box::new(VerticalBarWidget::new(metric, width).with_max_value(max_value)),
         }
     }
@@ -90,11 +128,19 @@ impl Config {
         Ok(toml::from_str(&source)?)
     }
 
-    pub fn into_widgets(self) -> Vec<Box<dyn Widget>> {
-        self.widgets
-            .into_iter()
-            .map(WidgetConfig::into_widget)
-            .collect()
+    pub fn into_widgets(
+        self,
+        monitor_store: &mut MonitorStore,
+    ) -> Result<Vec<Box<dyn Widget>>, Box<dyn Error>> {
+        let mut widgets = Vec::with_capacity(self.widgets.len());
+
+        for widget_config in self.widgets {
+            let metric = widget_config.metric_ref()?;
+            monitor_store.ensure_metric(&metric)?;
+            widgets.push(widget_config.into_widget(metric));
+        }
+
+        Ok(widgets)
     }
 }
 
@@ -108,14 +154,17 @@ impl Default for Config {
                     metric: MetricKind::Cpu(CpuMetric::Usage),
                     width: 40,
                     max_value: 100.0,
+                    device_index: None,
                 },
                 WidgetConfig::Text {
                     title: "CPU".into(),
                     metric: MetricKind::Cpu(CpuMetric::Usage),
+                    device_index: None,
                 },
                 WidgetConfig::Text {
                     title: "RAM".into(),
                     metric: MetricKind::Ram(MemoryMetric::Used),
+                    device_index: None,
                 },
             ],
         }

@@ -52,6 +52,7 @@ metric = "ram.used"
 type = "text"
 title = "GPU"
 metric = "gpu.usage"
+device_index = 0
 
 [[widgets]]
 type = "vertical_bar"

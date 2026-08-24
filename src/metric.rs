@@ -1,3 +1,4 @@
+use crate::monitor::MonitorKey;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fmt;
@@ -29,6 +30,34 @@ pub enum MetricKind {
     Gpu(GpuMetric),
     Ram(MemoryMetric),
     Vram(MemoryMetric),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct MetricRef {
+    metric: MetricKind,
+    monitor: MonitorKey,
+}
+
+impl MetricRef {
+    pub fn new(metric: MetricKind, device_index: Option<u32>) -> Self {
+        let monitor = match metric {
+            MetricKind::Cpu(_) => MonitorKey::Cpu,
+            MetricKind::Ram(_) => MonitorKey::Ram,
+            MetricKind::Gpu(_) | MetricKind::Vram(_) => MonitorKey::Gpu {
+                device_index: device_index.unwrap_or(0),
+            },
+        };
+
+        Self { metric, monitor }
+    }
+
+    pub fn metric(&self) -> MetricKind {
+        self.metric
+    }
+
+    pub fn monitor(&self) -> MonitorKey {
+        self.monitor
+    }
 }
 
 #[derive(Debug, Clone)]

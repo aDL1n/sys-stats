@@ -1,4 +1,4 @@
-use crate::metric::MetricKind;
+use crate::metric::{MetricKind, MetricRef};
 use crate::render::WidgetRenderContext;
 use crate::util::Position;
 use crate::widget::Widget;
@@ -8,13 +8,13 @@ static HEIGHT_PADDING: u16 = 8;
 static VALUE_PADDING: u16 = 1;
 
 pub struct VerticalBarWidget {
-    metric: MetricKind,
+    metric: MetricRef,
     max_value: f32,
     width: u16,
 }
 
 impl VerticalBarWidget {
-    pub fn new(metric: MetricKind, width: u16) -> Self {
+    pub fn new(metric: MetricRef, width: u16) -> Self {
         Self {
             metric,
             max_value: 100.0,
@@ -48,7 +48,7 @@ impl Widget for VerticalBarWidget {
         }
 
         let value = context.monitor_store
-            .get_metric(self.metric)
+            .get_metric(&self.metric)
             .unwrap()
             .value();
 

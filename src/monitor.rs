@@ -1,8 +1,20 @@
 pub mod cpu;
-pub mod ram;
 pub mod gpu;
+pub mod ram;
 
-use crate::metric::{Metric, MetricKind, MetricSet};
+use crate::metric::{Metric, MetricKind, MetricRef, MetricSet};
+use crate::monitor::cpu::CpuMonitor;
+use crate::monitor::gpu::GpuMonitor;
+use crate::monitor::ram::RamMonitor;
+use std::collections::HashMap;
+use std::error::Error;
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum MonitorKey {
+    Cpu,
+    Ram,
+    Gpu { device_index: u32 },
+}
 
 pub trait Monitor {
     fn update(&mut self);
@@ -10,7 +22,7 @@ pub trait Monitor {
 }
 
 pub struct MonitorStore {
-    monitors: Vec<Box<dyn Monitor>>,
+    monitors: HashMap<MonitorKey, Box<dyn Monitor>>,
 }
 
 impl Default for MonitorStore {
@@ -21,22 +33,41 @@ impl Default for MonitorStore {
 
 impl MonitorStore {
     pub fn new() -> Self {
-        Self { monitors: vec![] }
+        Self {
+            monitors: HashMap::new(),
+        }
     }
 
     pub fn update_all(&mut self) {
-        self.monitors.iter_mut().for_each(|monitor| {
+        for monitor in self.monitors.values_mut() {
             monitor.update();
-        })
+        }
     }
 
-    pub fn add_monitor<M: Monitor + 'static>(&mut self, monitor: M) {
-        self.monitors.push(Box::new(monitor));
+    pub fn ensure_metric(&mut self, metric: &MetricRef) -> Result<(), Box<dyn Error>> {
+        self.ensure_monitor(metric.monitor())
     }
 
-    pub fn get_metric(&self, metric: MetricKind) -> Option<&Metric> {
+    fn ensure_monitor(&mut self, key: MonitorKey) -> Result<(), Box<dyn Error>> {
+        if self.monitors.contains_key(&key) {
+            return Ok(());
+        }
+
+        let monitor: Box<dyn Monitor> = match key {
+            MonitorKey::Cpu => Box::new(CpuMonitor::new()),
+            MonitorKey::Ram => Box::new(RamMonitor::new()),
+            MonitorKey::Gpu { device_index } => Box::new(GpuMonitor::new(device_index)),
+        };
+
+        self.monitors.insert(key, monitor);
+
+        Ok(())
+    }
+
+    pub fn get_metric(&self, reference: &MetricRef) -> Option<&Metric> {
         self.monitors
-            .iter()
-            .find_map(|monitor| monitor.metrics().get(metric))
+            .get(&reference.monitor())?
+            .metrics()
+            .get(reference.metric())
     }
 }
