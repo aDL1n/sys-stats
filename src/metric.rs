@@ -25,11 +25,18 @@ pub enum MemoryMetric {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize, Serialize)]
+pub enum DiskMetric {
+    Used,
+    Free,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize, Serialize)]
 pub enum MetricKind {
     Cpu(CpuMetric),
     Gpu(GpuMetric),
     Ram(MemoryMetric),
     Vram(MemoryMetric),
+    Disk(DiskMetric),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -44,6 +51,9 @@ impl MetricRef {
             MetricKind::Cpu(_) => MonitorKey::Cpu,
             MetricKind::Ram(_) => MonitorKey::Ram,
             MetricKind::Gpu(_) | MetricKind::Vram(_) => MonitorKey::Gpu {
+                device_index: device_index.unwrap_or(0),
+            },
+            MetricKind::Disk(_) => MonitorKey::Disk {
                 device_index: device_index.unwrap_or(0),
             },
         };
@@ -87,6 +97,10 @@ impl FromStr for MetricKind {
             "vram.used" => Ok(MetricKind::Vram(MemoryMetric::Used)),
             "vram.free" => Ok(MetricKind::Vram(MemoryMetric::Free)),
             "vram.usage" => Ok(MetricKind::Vram(MemoryMetric::Usage)),
+
+            "disk.used" => Ok(MetricKind::Disk(DiskMetric::Used)),
+            "disk.free" => Ok(MetricKind::Disk(DiskMetric::Free)),
+
             _ => Err(MetricParseError),
         }
     }
@@ -112,6 +126,10 @@ impl Display for MetricKind {
                 MemoryMetric::Used => "vram.used",
                 MemoryMetric::Free => "vram.free",
                 MemoryMetric::Usage => "vram.usage",
+            },
+            MetricKind::Disk(metric) => match metric {
+                DiskMetric::Used => "disk.used",
+                DiskMetric::Free => "disk.free",
             },
         };
         write!(formatter, "{}", string)

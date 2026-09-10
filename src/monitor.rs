@@ -1,9 +1,11 @@
 pub mod cpu;
 pub mod gpu;
 pub mod ram;
+mod disk;
 
-use crate::metric::{Metric, MetricKind, MetricRef, MetricSet};
+use crate::metric::{Metric, MetricRef, MetricSet};
 use crate::monitor::cpu::CpuMonitor;
+use crate::monitor::disk::DiskMonitor;
 use crate::monitor::gpu::GpuMonitor;
 use crate::monitor::ram::RamMonitor;
 use std::collections::HashMap;
@@ -14,6 +16,7 @@ pub enum MonitorKey {
     Cpu,
     Ram,
     Gpu { device_index: u32 },
+    Disk { device_index: u32 },
 }
 
 pub trait Monitor {
@@ -57,6 +60,7 @@ impl MonitorStore {
             MonitorKey::Cpu => Box::new(CpuMonitor::new()),
             MonitorKey::Ram => Box::new(RamMonitor::new()),
             MonitorKey::Gpu { device_index } => Box::new(GpuMonitor::new(device_index)),
+            MonitorKey::Disk { device_index } => Box::new(DiskMonitor::new(device_index)),
         };
 
         self.monitors.insert(key, monitor);

@@ -1,4 +1,4 @@
-use crate::metric::{MetricKind, MetricRef};
+use crate::metric::MetricRef;
 use crate::render::WidgetRenderContext;
 use crate::util::Position;
 use crate::widget::Widget;
@@ -33,9 +33,9 @@ impl Widget for VerticalBarWidget {
     fn draw(&mut self, context: &WidgetRenderContext, position: Position, height: u16) {
         let rect = D2D_RECT_F {
             left: position.x as f32,
-            top: (position.y + height - HEIGHT_PADDING) as f32,
-            right: (self.width + position.x) as f32,
-            bottom: (position.y + HEIGHT_PADDING) as f32,
+            top: (position.y + HEIGHT_PADDING) as f32,
+            right: (position.x + self.width) as f32,
+            bottom: (position.y + height - HEIGHT_PADDING) as f32,
         };
 
         unsafe {
@@ -52,7 +52,7 @@ impl Widget for VerticalBarWidget {
             .unwrap()
             .value();
 
-        let value_height = calculate_height(value, self.max_value, height - HEIGHT_PADDING - (VALUE_PADDING * 2));
+        let value_height = calculate_height(value, self.max_value, height - ((HEIGHT_PADDING * 2) + (VALUE_PADDING * 2)));
 
         let rect = D2D_RECT_F {
             left: (position.x + VALUE_PADDING) as f32,

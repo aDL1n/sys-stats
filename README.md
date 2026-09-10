@@ -59,6 +59,12 @@ type = "vertical_bar"
 metric = "vram.usage"
 width = 12
 max_value = 100.0
+
+[[widgets]]
+type = "text"
+metric = "disk.used"
+title = "DISK"
+device_index = 0
 ```
 
 ### Metrics 
@@ -74,6 +80,8 @@ ram.usage
 vram.used
 vram.free
 vram.usage
+disk.used
+disk.free
 ```
 
 ### Widget types
@@ -88,7 +96,7 @@ vertical_bar
 - [ ] Add Windows 11 support
 - [ ] Add vertical taskbar position support
 - [ ] Add GUI configurator
-- [ ] Add disk usage monitor
+- [x] Add disk usage monitor
 - [x] Add vertical graph
 - [ ] Add icon support to text and vertical graph widgets
 - [ ] Add text color customization
