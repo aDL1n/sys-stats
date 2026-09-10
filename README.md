@@ -16,6 +16,7 @@ System resource monitor in the taskbar
 - Free/used RAM in GB
 - RAM usage (percent)
 - Free/used video memory in GB
+- Free/used disk storage in GB
 - Video memory usage (percent)
 - Display values with title
 - Display values as a graph
