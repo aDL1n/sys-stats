@@ -18,15 +18,9 @@ impl GraphWidget {
         Self {
             metric,
             width,
-            max_value: 100.0,
+            max_value: 1.0,
             values: BoundedQueue::new(width as usize),
         }
-    }
-
-    pub fn with_max_value(mut self, max_value: f32) -> Self {
-        assert!(max_value > 0.0, "graph max value must be positive");
-        self.max_value = max_value;
-        self
     }
 }
 
@@ -34,6 +28,7 @@ impl Widget for GraphWidget {
     fn update(&mut self, monitor_store: &MonitorStore) {
         if let Some(metric) = monitor_store.get_metric(&self.metric) {
             self.values.push(metric.value());
+            self.max_value = metric.max_value();
         }
     }
 

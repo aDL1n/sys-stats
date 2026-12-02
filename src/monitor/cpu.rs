@@ -39,9 +39,10 @@ impl Monitor for CpuMonitor {
     fn update(&mut self) {
         self.system.refresh_cpu_all();
 
-        self.metrics.set_value(
+        self.metrics.set_values(
             MetricKind::Cpu(CpuMetric::Usage),
             self.system.global_cpu_usage(),
+            100.0,
         );
 
         let cpus = self.system.cpus();
@@ -51,8 +52,10 @@ impl Monitor for CpuMonitor {
             (cpus.iter().map(|cpu| cpu.frequency() as f32).sum::<f32>() / cpus.len() as f32)
                 / 1000.0
         };
+
+        //TODO fix maximum cpu frequency
         self.metrics
-            .set_value(MetricKind::Cpu(CpuMetric::Frequency), frequency);
+            .set_values(MetricKind::Cpu(CpuMetric::Frequency), frequency, 6.0);
     }
 
     fn metrics(&self) -> &MetricSet {

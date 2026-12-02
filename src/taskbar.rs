@@ -58,11 +58,15 @@ impl Taskbar {
     pub fn tray(&self) -> &Tray {
         &self.tray
     }
+
+    pub fn cleanup(&mut self) {
+        self.tray.remove_icon()
+    }
 }
 
 pub struct Tray {
     hwnd: HWND,
-    icon: TrayIcon
+    icon: Option<TrayIcon>
 }
 
 impl Tray {
@@ -78,7 +82,7 @@ impl Tray {
             .build()
             .unwrap();
 
-        Self { hwnd, icon }
+        Self { hwnd, icon: Some(icon) }
     }
 
     fn build_menu() -> Menu {
@@ -112,6 +116,10 @@ impl Tray {
 
             rect
         }
+    }
+
+    pub fn remove_icon(&mut self) {
+        drop(self.icon.take());
     }
 }
 

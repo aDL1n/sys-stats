@@ -9,23 +9,12 @@ static VALUE_PADDING: u16 = 1;
 
 pub struct VerticalBarWidget {
     metric: MetricRef,
-    max_value: f32,
     width: u16,
 }
 
 impl VerticalBarWidget {
     pub fn new(metric: MetricRef, width: u16) -> Self {
-        Self {
-            metric,
-            max_value: 100.0,
-            width,
-        }
-    }
-
-    pub fn with_max_value(mut self, max_value: f32) -> Self {
-        self.max_value = max_value;
-
-        self
+        Self { metric, width }
     }
 }
 
@@ -39,20 +28,21 @@ impl Widget for VerticalBarWidget {
         };
 
         unsafe {
-            context.render_target.DrawRectangle(
-                &rect,
-                context.white_brush,
-                1.0,
-                None
-            );
+            context
+                .render_target
+                .DrawRectangle(&rect, context.white_brush, 1.0, None);
         }
 
-        let value = context.monitor_store
-            .get_metric(&self.metric)
-            .unwrap()
-            .value();
+        let metric = context.monitor_store.get_metric(&self.metric).unwrap();
 
-        let value_height = calculate_height(value, self.max_value, height - ((HEIGHT_PADDING * 2) + (VALUE_PADDING * 2)));
+        let value = metric.value();
+        let max_value = metric.max_value();
+
+        let value_height = calculate_height(
+            value,
+            max_value,
+            height - ((HEIGHT_PADDING * 2) + (VALUE_PADDING * 2)),
+        );
 
         let rect = D2D_RECT_F {
             left: (position.x + VALUE_PADDING) as f32,
@@ -62,10 +52,9 @@ impl Widget for VerticalBarWidget {
         };
 
         unsafe {
-            context.render_target.FillRectangle(
-                &rect,
-                context.white_brush
-            );
+            context
+                .render_target
+                .FillRectangle(&rect, context.white_brush);
         }
     }
 

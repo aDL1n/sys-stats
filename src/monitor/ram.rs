@@ -20,10 +20,6 @@ impl RamMonitor {
                 Metric::new(|value| format!("{value:.1} GB")),
             );
         }
-        metrics.register(
-            MetricKind::Ram(MemoryMetric::Usage),
-            Metric::new(|value| format!("{value:.0}%")),
-        );
 
         Self { system, metrics }
     }
@@ -44,17 +40,15 @@ impl Monitor for RamMonitor {
         let used = self.system.used_memory();
         let free = self.system.free_memory();
 
-        self.metrics.set_value(
+        self.metrics.set_values(
             MetricKind::Ram(MemoryMetric::Used),
             bytes_to_gigabytes(used),
+            bytes_to_gigabytes(total),
         );
-        self.metrics.set_value(
+        self.metrics.set_values(
             MetricKind::Ram(MemoryMetric::Free),
             bytes_to_gigabytes(free),
-        );
-        self.metrics.set_value(
-            MetricKind::Ram(MemoryMetric::Usage),
-            percentage(used, total),
+            bytes_to_gigabytes(total),
         );
     }
 

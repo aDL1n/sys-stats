@@ -21,7 +21,6 @@ pub enum GpuMetric {
 pub enum MemoryMetric {
     Used,
     Free,
-    Usage,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize, Serialize)]
@@ -92,11 +91,9 @@ impl FromStr for MetricKind {
 
             "ram.used" => Ok(MetricKind::Ram(MemoryMetric::Used)),
             "ram.free" => Ok(MetricKind::Ram(MemoryMetric::Free)),
-            "ram.usage" => Ok(MetricKind::Ram(MemoryMetric::Usage)),
 
             "vram.used" => Ok(MetricKind::Vram(MemoryMetric::Used)),
             "vram.free" => Ok(MetricKind::Vram(MemoryMetric::Free)),
-            "vram.usage" => Ok(MetricKind::Vram(MemoryMetric::Usage)),
 
             "disk.used" => Ok(MetricKind::Disk(DiskMetric::Used)),
             "disk.free" => Ok(MetricKind::Disk(DiskMetric::Free)),
@@ -120,12 +117,10 @@ impl Display for MetricKind {
             MetricKind::Ram(metric) => match metric {
                 MemoryMetric::Used => "ram.used",
                 MemoryMetric::Free => "ram.free",
-                MemoryMetric::Usage => "ram.usage",
             },
             MetricKind::Vram(metric) => match metric {
                 MemoryMetric::Used => "vram.used",
                 MemoryMetric::Free => "vram.free",
-                MemoryMetric::Usage => "vram.usage",
             },
             MetricKind::Disk(metric) => match metric {
                 DiskMetric::Used => "disk.used",
@@ -138,6 +133,7 @@ impl Display for MetricKind {
 
 pub struct Metric {
     value: f32,
+    max_value: f32,
     formatter: Box<dyn Fn(f32) -> String>,
 }
 
@@ -145,6 +141,7 @@ impl Metric {
     pub fn new(formatter: impl Fn(f32) -> String + 'static) -> Self {
         Self {
             value: 0.0,
+            max_value: 1.0,
             formatter: Box::new(formatter),
         }
     }
@@ -153,12 +150,20 @@ impl Metric {
         self.value
     }
 
+    pub fn max_value(&self) -> f32 {
+        self.max_value
+    }
+
     pub fn formatted_value(&self) -> String {
         (self.formatter)(self.value)
     }
 
-    pub fn set_value(&mut self, value: f32) {
+    fn set_value(&mut self, value: f32) {
         self.value = value;
+    }
+
+    fn set_max_value(&mut self, value: f32) {
+        self.max_value = value;
     }
 }
 
@@ -180,11 +185,16 @@ impl MetricSet {
         self.metrics.get(&monitor_kind)
     }
 
-    pub fn set_value(&mut self, metric: MetricKind, value: f32) {
-        let metric = self
-            .metrics
-            .get_mut(&metric)
-            .unwrap_or_else(|| panic!("metric {metric:?} is not registered"));
+    pub fn set_values(&mut self, metric: MetricKind, value: f32, max_value: f32) {
+        let metric = self.get_mut(metric);
+
         metric.set_value(value);
+        metric.set_max_value(max_value);
+    }
+
+    fn get_mut(&mut self, metric: MetricKind) -> &mut Metric {
+        self.metrics
+            .get_mut(&metric)
+            .unwrap_or_else(|| panic!("metric {metric:?} is not registered"))
     }
 }

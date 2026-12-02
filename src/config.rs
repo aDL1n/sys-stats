@@ -1,6 +1,7 @@
 use crate::metric::{CpuMetric, MemoryMetric, MetricKind, MetricRef};
 use crate::monitor::MonitorStore;
 use crate::widget::bar::VerticalBarWidget;
+use crate::widget::text::TextDisplayKind;
 use crate::widget::{GraphWidget, TextWidget, Widget};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::error::Error;
@@ -8,7 +9,6 @@ use std::path::{Path, PathBuf};
 use std::{fs, io};
 
 #[derive(Debug, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
 pub struct Config {
     pub version: u32,
     pub update_interval_ms: u32,
@@ -17,7 +17,7 @@ pub struct Config {
 }
 
 #[derive(Debug, Deserialize, Serialize)]
-#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+#[serde(tag = "type", rename_all = "snake_case")]
 pub enum WidgetConfig {
     Text {
         title: String,
@@ -30,6 +30,9 @@ pub enum WidgetConfig {
 
         #[serde(default, skip_serializing_if = "Option::is_none")]
         device_index: Option<u32>,
+
+        #[serde(default)]
+        display: TextDisplayKind,
     },
     Graph {
         #[serde(
@@ -39,9 +42,6 @@ pub enum WidgetConfig {
         metric: MetricKind,
 
         width: u16,
-
-        #[serde(default = "max_value_default")]
-        max_value: f32,
 
         #[serde(default, skip_serializing_if = "Option::is_none")]
         device_index: Option<u32>,
@@ -55,16 +55,9 @@ pub enum WidgetConfig {
 
         width: u16,
 
-        #[serde(default = "max_value_default")]
-        max_value: f32,
-
         #[serde(default, skip_serializing_if = "Option::is_none")]
         device_index: Option<u32>,
     },
-}
-
-fn max_value_default() -> f32 {
-    100.0
 }
 
 impl WidgetConfig {
@@ -92,15 +85,15 @@ impl WidgetConfig {
 
     fn into_widget(self, metric: MetricRef) -> Box<dyn Widget> {
         match self {
-            WidgetConfig::Text { title, .. } => Box::new(TextWidget::new(title, metric)),
+            WidgetConfig::Text { title, display, .. } => {
+                Box::new(TextWidget::new(title, metric, display))
+            }
 
-            WidgetConfig::Graph {
-                width, max_value, ..
-            } => Box::new(GraphWidget::new(metric, width).with_max_value(max_value)),
+            WidgetConfig::Graph { width, .. } => Box::new(GraphWidget::new(metric, width)),
 
-            WidgetConfig::VerticalBar {
-                width, max_value, ..
-            } => Box::new(VerticalBarWidget::new(metric, width).with_max_value(max_value)),
+            WidgetConfig::VerticalBar { width, .. } => {
+                Box::new(VerticalBarWidget::new(metric, width))
+            }
         }
     }
 }
@@ -153,18 +146,19 @@ impl Default for Config {
                 WidgetConfig::Graph {
                     metric: MetricKind::Cpu(CpuMetric::Usage),
                     width: 40,
-                    max_value: 100.0,
                     device_index: None,
                 },
                 WidgetConfig::Text {
                     title: "CPU".into(),
                     metric: MetricKind::Cpu(CpuMetric::Usage),
                     device_index: None,
+                    display: TextDisplayKind::default(),
                 },
                 WidgetConfig::Text {
                     title: "RAM".into(),
                     metric: MetricKind::Ram(MemoryMetric::Used),
                     device_index: None,
+                    display: TextDisplayKind::default(),
                 },
             ],
         }

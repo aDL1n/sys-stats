@@ -14,7 +14,6 @@ System resource monitor in the taskbar
 - GPU usage
 - GPU temperature (Now supports only for nvidia)
 - Free/used RAM in GB
-- RAM usage (percent)
 - Free/used video memory in GB
 - Free/used disk storage in GB
 - Video memory usage (percent)
@@ -37,7 +36,6 @@ update_interval_ms = 1000
 type = "graph"
 metric = "cpu.usage"
 width = 40
-max_value = 100.0
 
 [[widgets]]
 type = "text"
@@ -56,10 +54,15 @@ metric = "gpu.usage"
 device_index = 0
 
 [[widgets]]
+type = "text"
+title = "VRAM"
+metric = "vram.used"
+display = "percent"
+
+[[widgets]]
 type = "vertical_bar"
-metric = "vram.usage"
+metric = "vram.used"
 width = 12
-max_value = 100.0
 
 [[widgets]]
 type = "text"
@@ -73,14 +76,16 @@ All available metrics
 ```text
 cpu.usage
 cpu.frequency
+
 gpu.usage
 gpu.temperature
+
 ram.used
 ram.free
-ram.usage
+
 vram.used
 vram.free
-vram.usage
+
 disk.used
 disk.free
 ```

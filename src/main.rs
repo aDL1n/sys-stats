@@ -1,4 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+#![allow(unused)]
 
 pub mod config;
 pub mod metric;
@@ -11,9 +12,6 @@ pub mod window;
 
 use crate::config::Config;
 use crate::monitor::MonitorStore;
-use crate::monitor::cpu::CpuMonitor;
-use crate::monitor::gpu::GpuMonitor;
-use crate::monitor::ram::RamMonitor;
 use crate::render::WindowRenderer;
 use crate::widget::WidgetStore;
 use crate::window::TaskbarWindow;
@@ -28,8 +26,9 @@ use windows::Win32::Graphics::Gdi;
 use windows::Win32::Graphics::Gdi::{BeginPaint, EndPaint, PAINTSTRUCT};
 use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
 use windows::Win32::UI::WindowsAndMessaging::{
-    DefWindowProcW, DispatchMessageW, GetMessageW, MA_NOACTIVATE, MSG, PostQuitMessage, SetTimer,
-    TranslateMessage, WM_DESTROY, WM_MOUSEACTIVATE, WM_PAINT, WM_TIMER,
+    DefWindowProcW, DestroyWindow, DispatchMessageW, GetMessageW, MA_NOACTIVATE, MSG, PostMessageW,
+    PostQuitMessage, SetTimer, TranslateMessage, WM_CLOSE, WM_DESTROY, WM_MOUSEACTIVATE, WM_PAINT,
+    WM_TIMER,
 };
 use windows::core::{PCWSTR, w};
 
@@ -46,7 +45,8 @@ fn main() {
     unsafe {
         CoInitializeEx(None, COINIT_MULTITHREADED).unwrap();
 
-        let app_dir = get_or_create_app_dir().expect("Failed to get app dir");
+        let app_dir =
+            get_or_create_app_dir("sys-stats").expect("Failed to get application directory");
 
         let config_file_path =
             config::get_or_create(&app_dir).expect("Cannot get config file path");
@@ -62,8 +62,7 @@ fn main() {
             .into_widgets(&mut monitor_store)
             .expect("failed to create widgets and monitors");
 
-        let taskbar_hwnd =
-            taskbar::TASKBAR.with_borrow(|taskbar| taskbar.hwnd());
+        let taskbar_hwnd = taskbar::TASKBAR.with_borrow(|taskbar| taskbar.hwnd());
 
         MONITOR_STORE.with_borrow_mut(|store| {
             *store = monitor_store;
@@ -79,32 +78,38 @@ fn main() {
             lock.set(window).expect("can't set window instance");
         });
 
-        let mut msg = MSG::default();
-        let tray_icon_event_receiver = TrayIconEvent::receiver();
-        let icon_menu_event_receiver = tray_icon::menu::MenuEvent::receiver();
+        let config_path_for_tray = config_file_path.clone();
+        TrayIconEvent::set_event_handler(Some(move |event| {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                ..
+            } = event
+            {
+                let _ = open::that_detached(&config_path_for_tray);
+            }
+        }));
 
-        while GetMessageW(&mut msg, None, 0, 0).into() {
-            TranslateMessage(&msg);
-            DispatchMessageW(&msg);
-
-            while let Ok(event) = tray_icon_event_receiver.try_recv() {
-                match event {
-                    TrayIconEvent::Click { button, .. } => {
-                        if button == MouseButton::Left {
-                            open::that_detached(&config_file_path).unwrap()
+        let config_path_for_menu = config_file_path.clone();
+        tray_icon::menu::MenuEvent::set_event_handler(Some(
+            move |menu_event: tray_icon::menu::MenuEvent| match menu_event.id.0.as_str() {
+                "config" => {
+                    let _ = open::that_detached(&config_path_for_menu);
+                }
+                "quit" => {
+                    TASKBAR_WINDOW.with(|lock| {
+                        if let Some(window) = lock.get() {
+                            let _ = PostMessageW(Some(window.hwnd), WM_CLOSE, WPARAM(0), LPARAM(0));
                         }
-                    }
-                    _ => {}
+                    });
                 }
-            }
+                _ => {}
+            },
+        ));
 
-            while let Ok(menu_event) = icon_menu_event_receiver.try_recv() {
-                match menu_event.id.0.as_str() {
-                    "config" => open::that_detached(&config_file_path).unwrap(),
-                    "quit" => PostQuitMessage(0),
-                    _ => {}
-                }
-            }
+        let mut message = MSG::default();
+        while GetMessageW(&mut message, None, 0, 0).into() {
+            TranslateMessage(&message);
+            DispatchMessageW(&message);
         }
     }
 }
@@ -144,13 +149,33 @@ unsafe extern "system" fn wnd_proc(
                 EndPaint(hwnd, &paint);
                 LRESULT(0)
             }
+            WM_CLOSE => {
+                taskbar::TASKBAR.with_borrow_mut(|taskbar| {
+                    taskbar.cleanup();
+                });
+
+                DestroyWindow(hwnd);
+
+                LRESULT(0)
+            }
             WM_DESTROY => {
                 PostQuitMessage(0);
+
                 LRESULT(0)
             }
             _ => DefWindowProcW(hwnd, msg, wparam, lparam),
         }
     }
+}
+
+unsafe fn update_window_position() {
+    let position = get_stats_position();
+
+    TASKBAR_WINDOW.with(|lock| {
+        if let Some(window) = lock.get() {
+            window.update_position(position);
+        }
+    });
 }
 
 fn get_stats_position() -> (i32, i32, i32, i32) {
@@ -168,17 +193,7 @@ fn get_stats_position() -> (i32, i32, i32, i32) {
     (window_x, window_y, widgets_width, window_height)
 }
 
-unsafe fn update_window_position() {
-    let position = get_stats_position();
-
-    TASKBAR_WINDOW.with(|lock| {
-        if let Some(window) = lock.get() {
-            window.update_position(position);
-        }
-    });
-}
-
-fn get_or_create_app_dir() -> Result<PathBuf, io::Error> {
+fn get_or_create_app_dir(directory_name: &str) -> io::Result<PathBuf> {
     let appdata = env::var_os("APPDATA").ok_or_else(|| {
         io::Error::new(
             ErrorKind::NotFound,
@@ -186,8 +201,8 @@ fn get_or_create_app_dir() -> Result<PathBuf, io::Error> {
         )
     })?;
 
-    let config_dir = PathBuf::from(appdata).join("sys-stats");
-    fs::create_dir_all(&config_dir).expect("Can't create app dir");
+    let application_directory = PathBuf::from(appdata).join(directory_name);
+    fs::create_dir_all(&application_directory).expect("Can't create application directory");
 
-    Ok(config_dir)
+    Ok(application_directory)
 }

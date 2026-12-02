@@ -28,7 +28,14 @@ impl<'a> TemperatureSensor for NvidiaTemperatureSensor<'a> {
     fn get(&self) -> u32 {
         self.device
             .temperature(nvml_wrapper::enum_wrappers::device::TemperatureSensor::Gpu)
-            .map(|temperature| temperature * 1000)
             .unwrap_or(0)
+    }
+
+    fn get_threshold(&self) -> u32 {
+        self.device
+            .temperature_threshold(
+                nvml_wrapper::enum_wrappers::device::TemperatureThreshold::GpuMax,
+            )
+            .unwrap_or(100)
     }
 }

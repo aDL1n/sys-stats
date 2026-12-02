@@ -38,18 +38,30 @@ impl Monitor for DiskMonitor {
         let disk = self.disks.get(self.device_index as usize);
 
         if let Some(disk) = disk {
+            let total_space = disk.total_space();
             let free = disk.available_space();
-            let used = disk.total_space() - free;
+            let used = total_space - free;
 
-            self.metrics
-                .set_value(MetricKind::Disk(DiskMetric::Free), (free / 1_073_741_824) as f32);
+            self.metrics.set_values(
+                MetricKind::Disk(DiskMetric::Free),
+                bytes_to_gigabytes(free),
+                bytes_to_gigabytes(total_space),
+            );
 
-            self.metrics
-                .set_value(MetricKind::Disk(DiskMetric::Used), (used / 1_073_741_824) as f32);
+            self.metrics.set_values(
+                MetricKind::Disk(DiskMetric::Used),
+                bytes_to_gigabytes(used),
+                bytes_to_gigabytes(total_space),
+            );
         }
     }
 
     fn metrics(&self) -> &MetricSet {
         &self.metrics
     }
+}
+
+fn bytes_to_gigabytes(value: u64) -> f32 {
+    const GIGABYTE: u64 = 1_073_741_824;
+    (value / GIGABYTE) as f32
 }

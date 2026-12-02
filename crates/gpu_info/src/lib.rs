@@ -15,6 +15,7 @@ mod nvidia;
 
 pub trait TemperatureSensor {
     fn get(&self) -> u32;
+    fn get_threshold(&self) -> u32;
 }
 
 pub struct Gpu {
@@ -67,6 +68,12 @@ impl Gpu {
         self.temperature_sensor
             .as_ref()
             .map_or(0, |sensor| sensor.get())
+    }
+
+    pub fn temperature_threshold(&self) -> u32 {
+        self.temperature_sensor
+        .as_ref()
+        .map_or(100, |sensor| sensor.get_threshold())
     }
 }
 
